@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mortgage Overpayment Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* Global & Reset */
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',sans-serif;}
+body{background:#f4f7fa;color:#333;}
+a{text-decoration:none;}
+header{background:linear-gradient(135deg,#2d8cff,#1c74d8);color:white;padding:25px 20px;text-align:center;border-bottom-left-radius:15px;border-bottom-right-radius:15px;}
+header h1{font-size:28px;margin-bottom:8px;}
+header h1 a{color:white;}
+header p{font-size:14px;opacity:.9;}
+nav{margin-top:15px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap;}
+nav a{color:white;font-weight:600;padding:6px 12px;border-radius:6px;transition:.3s;}
+nav a.active,nav a:hover{background:rgba(255,255,255,.2);}
+.container{max-width:900px;margin:30px auto;padding:0 15px;}
+.card{background:white;padding:25px;border-radius:12px;box-shadow:0 4px 15px rgba(0,0,0,.08);margin-bottom:30px;}
+h1,h2{margin-bottom:15px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;}
+label{display:block;font-weight:600;margin-bottom:6px;}
+input{width:100%;padding:12px 10px;border-radius:8px;border:1px solid #ccc;font-size:14px;transition:.2s;}
+input:focus{border-color:#2d8cff;outline:none;box-shadow:0 0 6px rgba(45,140,255,.3);}
+button{width:100%;padding:14px;background:#2d8cff;color:white;font-weight:600;border:none;border-radius:8px;font-size:16px;cursor:pointer;transition:.3s;margin-top:10px;}
+button:hover{background:#1c74d8;}
+.results{display:none;margin-top:20px;}
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;}
+.box{background:#f0f8ff;padding:15px;border-radius:10px;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.05);}
+.box strong{display:block;margin-bottom:6px;font-weight:600;}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px;}
+table th,table td{padding:10px;border:1px solid #ddd;text-align:right;}
+table th{background:#f1f1f1;}
+table th:first-child,table td:first-child{text-align:left;}
+table tr:hover{background:#f1f9ff;}
+.ad-box{margin:25px 0;padding:20px;border:2px dashed #aaa;border-radius:10px;text-align:center;color:#777;font-size:14px;background:#fafafa;}
+footer{text-align:center;font-size:13px;padding:20px;color:#666;}
+@media(max-width:700px){.grid,.result-grid{grid-template-columns:1fr;}}
+canvas{margin-top:20px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><a href="index.html">Mortgage Overpayment Calculator</a></h1>
+  <p>Visualize your mortgage savings with extra payments.</p>
+  <nav>
+    <a href="index.html" class="active">Home</a>
+    <a href="about.html">About</a>
+    <a href="privacy.html">Privacy Policy</a>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="card">
+    <h2>Enter Your Mortgage Details</h2>
+    <div class="grid">
+      <div><label title="Total loan amount">Loan Amount ($)</label><input type="number" id="loan" value="300000"></div>
+      <div><label title="Annual interest rate">Interest Rate (%)</label><input type="number" id="rate" step="0.01" value="5"></div>
+      <div><label title="Loan duration in years">Term (Years)</label><input type="number" id="years" value="30"></div>
+      <div><label title="Extra monthly payments to reduce interest">Extra Monthly Payment ($)</label><input type="number" id="extra" value="200"></div>
+      <div><label title="One-time additional payment">One-Time Extra Payment ($)</label><input type="number" id="oneTime" value="0"></div>
+    </div>
+    <button onclick="calculate()">Calculate</button>
+    <button onclick="resetForm()">Reset</button>
+  </div>
+
+  <div class="ad-box">
+    Ad Space ()
+  </div>
+
+  <div class="card results" id="results">
+    <h2>Results</h2>
+    <div class="result-grid">
+      <div class="box"><strong>Normal Payment</strong><span id="normalPayment"></span></div>
+      <div class="box"><strong>Payment With Extra</strong><span id="extraPayment"></span></div>
+      <div class="box"><strong>Total Interest (Normal)</strong><span id="normalInterest"></span></div>
+      <div class="box"><strong>Total Interest (With Extra)</strong><span id="extraInterest"></span></div>
+      <div class="box"><strong>Interest Saved</strong><span id="interestSaved"></span></div>
+      <div class="box"><strong>Loan Paid Off In</strong><span id="payoffTime"></span></div>
+    </div>
+
+    <h3>Amortization Table (First 24 Months)</h3>
+    <table id="table">
+      <thead><tr><th>Month</th><th>Payment</th><th>Interest</th><th>Principal</th><th>Balance</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <canvas id="balanceChart" height="250"></canvas>
+    <canvas id="interestChart" height="250"></canvas>
+  </div>
+</div>
+
+<footer>
+  &copy; 2026 Mortgage Overpayment Calculator |
+  <a href="index.html">Home</a> |
+  <a href="about.html">About</a> |
+  <a href="privacy.html">Privacy Policy</a>
+</footer>
+
+<script>
+function formatMoney(num){return"$"+num.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function calculateMonthlyPayment(P, rate, years){const r=rate/100/12,n=years*12;return r===0?P/n:(P*r)/(1-Math.pow(1+r,-n));}
+
+function runSchedule(loanAmount, rate, monthlyPayment, oneTime){const r=rate/100/12;let balance=loanAmount,totalInterest=0,month=0,balanceArray=[],interestArray=[],monthArray=[];while(balance>0 && month<1000*12){month++;let interest=balance*r,principal=monthlyPayment-interest;if(month===1)principal+=oneTime;if(principal>balance){principal=balance;monthlyPayment=interest+principal;}balance-=principal;totalInterest+=interest;balanceArray.push(balance);interestArray.push(totalInterest);monthArray.push(month);}return{months:month,totalInterest:totalInterest,balanceArray,balanceArray,interestArray,monthArray};}
+
+function calculate(){
+  const loan=+document.getElementById("loan").value,
+        rate=+document.getElementById("rate").value,
+        years=+document.getElementById("years").value,
+        extra=+document.getElementById("extra").value,
+        oneTime=+document.getElementById("oneTime").value;
+  if(loan<=0||rate<0||years<=0||extra<0){alert("Please enter valid numbers.");return;}
+  const normal=calculateMonthlyPayment(loan,rate,years),
+        extraMonthly=normal+extra,
+        normalSchedule=runSchedule(loan,rate,normal,0),
+        extraSchedule=runSchedule(loan,rate,extraMonthly,oneTime),
+        interestSaved=normalSchedule.totalInterest-extraSchedule.totalInterest;
+
+  document.getElementById("normalPayment").innerText=formatMoney(normal);
+  document.getElementById("extraPayment").innerText=formatMoney(extraMonthly);
+  document.getElementById("normalInterest").innerText=formatMoney(normalSchedule.totalInterest);
+  document.getElementById("extraInterest").innerText=formatMoney(extraSchedule.totalInterest);
+  document.getElementById("interestSaved").innerText=formatMoney(interestSaved);
+  const y=Math.floor(extraSchedule.months/12),m=extraSchedule.months%12;
+  document.getElementById("payoffTime").innerText=y+" years "+m+" months";
+
+  // Amortization Table
+  const tbody=document.querySelector("#table tbody");tbody.innerHTML="";
+  const r=rate/100/12;let balance2=loan;
+  for(let i=1;i<=24;i++){if(balance2<=0)break;let interest=balance2*r,principal=extraMonthly-interest;if(i===1)principal+=oneTime;if(principal>balance2)principal=balance2;balance2-=principal;const row=document.createElement("tr");row.innerHTML=`<td>${i}</td><td>${formatMoney(extraMonthly)}</td><td>${formatMoney(interest)}</td><td>${formatMoney(principal)}</td><td>${formatMoney(Math.max(balance2,0))}</td>`;tbody.appendChild(row);}
+  
+  document.getElementById("results").style.display="block";
+
+  // Chart.js Graphs
+  const ctx=document.getElementById("balanceChart").getContext("2d");
+  if(window.balanceChart) window.balanceChart.destroy();
+  window.balanceChart=new Chart(ctx,{type:'line',data:{labels:extraSchedule.monthArray,dataSets:[{label:"Balance Over Time",data:extraSchedule.balanceArray,borderColor:"#2d8cff",backgroundColor:"rgba(45,140,255,0.2)",fill:true}]} ,options:{responsive:true,plugins:{legend:{display:true}},scales:{y:{beginAtZero:true}}}});
+
+  const ctx2=document.getElementById("interestChart").getContext("2d");
+  if(window.interestChart) window.interestChart.destroy();
+  window.interestChart=new Chart(ctx2,{type:'line',data:{labels:extraSchedule.monthArray,dataSets:[{label:"Cumulative Interest Paid",data:extraSchedule.interestArray,borderColor:"#ff5c5c",backgroundColor:"rgba(255,92,92,0.2)",fill:true}]} ,options:{responsive:true,plugins:{legend:{display:true}},scales:{y:{beginAtZero:true}}}});
+}
+
+function resetForm(){
+  document.getElementById("loan").value=300000;
+  document.getElementById("rate").value=5;
+  document.getElementById("years").value=30;
+  document.getElementById("extra").value=200;
+  document.getElementById("oneTime").value=0;
+  document.getElementById("results").style.display="none";
+}
+</script>
+
+</body>
+</html>
